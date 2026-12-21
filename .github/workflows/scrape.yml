@@ -1,0 +1,63 @@
+# Menjalankan worker scraper otomatis di GitHub Actions.
+# Jadwal cron memakai zona UTC. GitHub bisa terlambat beberapa menit saat sibuk.
+name: Scrape FB Marketplace
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # setiap 30 menit
+  workflow_dispatch:          # tombol "Run workflow" untuk jalan manual
+
+# Jangan jalankan dua scraper bersamaan
+concurrency:
+  group: scrape-fbmp
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install dependensi
+        run: npm ci
+
+      # Simpan browser Chromium di cache agar tiap run lebih cepat dan hemat menit
+      - name: Cache browser Playwright
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('worker/package-lock.json') }}
+
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+
+      - name: Install library sistem untuk Chromium
+        run: npx playwright install-deps chromium
+
+      - name: Jalankan scraper
+        run: node scrape.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FB_COOKIES: ${{ secrets.FB_COOKIES }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          HEADLESS: "true"
+          JUMLAH_SCROLL: "3"
+          MAKS_GRUP_PER_PUTARAN: "6"
+          JUMLAH_SCROLL_GRUP: "4"
+          MAKS_NOTIF_PER_PUTARAN: "20"
+          START_DELAY_MAX_SEC: "90"
