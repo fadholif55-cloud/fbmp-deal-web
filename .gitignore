@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.env
+.env.local
+.vercel/
+
+# Sesi Facebook = akses penuh ke akun. JANGAN di-commit.
+worker/fb-profile/
+worker/fb-cookies.json
+worker/fb-cookies.b64.txt
