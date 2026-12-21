@@ -558,7 +558,8 @@ async function satuPutaran() {
   const { data: runSebelum } = await supabase
     .from('runs').select('status').neq('status', 'berjalan')
     .order('mulai_at', { ascending: false }).limit(1);
-  const { data: run } = await supabase.from('runs').insert({ sumber: SUMBER_RUN }).select().single();
+  const { data: run, error: runErr } = await supabase.from('runs').insert({ sumber: SUMBER_RUN }).select().single();
+  if (runErr || !run) throw new Error('Gagal insert ke tabel runs: ' + (runErr?.message || 'data null'));
   const selesai = (status, jumlah_baru, pesan) =>
     supabase.from('runs')
       .update({ status, jumlah_baru, pesan, selesai_at: new Date().toISOString() })
